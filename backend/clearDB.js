@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const MONGO_URI = 'mongodb://127.0.0.1:27017/unikart-pro';
+const MONGO_URI = 'mongodb://127.0.0.1:27017/unikart';
 
 mongoose.connect(MONGO_URI)
   .then(async () => {
