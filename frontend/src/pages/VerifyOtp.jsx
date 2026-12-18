@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
 import { useToast } from '../context/ToastContext';
 
-const RESEND_INTERVAL_SECONDS = 60;
+const RESEND_COOLDOWN_SECONDS = 60;
 
 export default function VerifyOtp() {
   const navigate = useNavigate();
@@ -16,47 +16,31 @@ export default function VerifyOtp() {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(RESEND_INTERVAL_SECONDS);
-
-  const handleResend = useCallback(
-    async (isAuto = false) => {
-      const targetEmail = email.trim();
-      if (!targetEmail || resending || loading) return;
-
-      setResending(true);
-      try {
-        await api.post('/api/auth/resend-otp', { email: targetEmail });
-        setSecondsLeft(RESEND_INTERVAL_SECONDS);
-        toast.info(
-          isAuto
-            ? '1 minute elapsed — a fresh OTP was resent to your email.'
-            : 'A fresh OTP has been sent to your email.'
-        );
-      } catch (err) {
-        setSecondsLeft(RESEND_INTERVAL_SECONDS);
-        toast.error(getErrorMessage(err, 'Could not resend OTP.'));
-      } finally {
-        setResending(false);
-      }
-    },
-    [email, resending, loading, toast]
-  );
+  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
-    if (!email.trim() || otp.trim()) return undefined;
-
+    if (cooldown <= 0) return undefined;
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          handleResend(true);
-          return RESEND_INTERVAL_SECONDS;
-        }
-        return prev - 1;
-      });
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
-
     return () => clearInterval(timer);
-  }, [email, otp, handleResend]);
+  }, [cooldown]);
+
+  const handleResend = async () => {
+    const targetEmail = email.trim();
+    if (!targetEmail || resending || loading || cooldown > 0) return;
+
+    setResending(true);
+    try {
+      await api.post('/api/auth/resend-otp', { email: targetEmail });
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      toast.info('A fresh OTP has been sent to your email.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not resend OTP.'));
+    } finally {
+      setResending(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -139,19 +123,15 @@ export default function VerifyOtp() {
           }}
         >
           <span style={{ color: 'var(--text-secondary)' }}>
-            {resending
-              ? 'Sending fresh OTP...'
-              : otp.trim()
-                ? 'Ready to verify'
-                : `Auto-resend in ${secondsLeft}s`}
+            {cooldown > 0 ? `Resend available in ${cooldown}s` : "Didn't receive the code?"}
           </span>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            disabled={resending || !email.trim()}
-            onClick={() => handleResend(false)}
+            disabled={resending || cooldown > 0 || !email.trim()}
+            onClick={handleResend}
           >
-            {resending ? 'Sending...' : 'Resend Now'}
+            {resending ? 'Sending...' : 'Resend OTP'}
           </button>
         </div>
 
