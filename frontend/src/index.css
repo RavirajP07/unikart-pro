@@ -1,11 +1,11 @@
 :root {
-  --primary: #fc8019;
-  --primary-hover: #e86f0a;
-  --primary-soft: #fff3e8;
-  --primary-border: #ffd6b3;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef2ff;
+  --primary-border: #c7d2fe;
 
-  --accent-green: #1ba672;
-  --accent-green-soft: #e7f7f0;
+  --accent-green: #059669;
+  --accent-green-soft: #ecfdf5;
   --accent-blue: #2563eb;
   --accent-blue-soft: #eff6ff;
   --accent-purple: #7c3aed;
@@ -15,7 +15,7 @@
   --accent-red: #dc2626;
   --accent-red-soft: #fef2f2;
 
-  --bg-color: #f6f7f9;
+  --bg-color: #f8fafc;
   --surface: #ffffff;
   --surface-muted: #f9fafb;
   --text-main: #1c1e26;
@@ -103,14 +103,14 @@ a {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #fc8019 0%, #ff5a1f 100%);
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 1.05rem;
   font-weight: 800;
-  box-shadow: 0 4px 10px rgba(252, 128, 25, 0.3);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.32);
 }
 
 .brand-pro {
@@ -576,7 +576,7 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  background: linear-gradient(135deg, #eef2ff 0%, #ecfdf5 100%);
   border: 1px dashed var(--primary);
   border-radius: var(--radius-md);
   padding: 0.85rem 1rem;
@@ -739,7 +739,7 @@ a {
 
 /* Landing Hero */
 .hero {
-  background: linear-gradient(135deg, #1c1e26 0%, #2b2f3c 65%, #3c2618 100%);
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #4f46e5 100%);
   color: #fff;
   border-radius: var(--radius-xl);
   padding: 3.5rem 2.5rem;

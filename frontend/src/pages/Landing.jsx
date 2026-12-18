@@ -62,9 +62,9 @@ export default function Landing() {
           <span
             className="pill"
             style={{
-              background: 'rgba(252, 128, 25, 0.2)',
-              color: '#ffb273',
-              border: '1px solid rgba(252, 128, 25, 0.45)',
+              background: 'rgba(16, 185, 129, 0.18)',
+              color: '#6ee7b7',
+              border: '1px solid rgba(16, 185, 129, 0.4)',
               marginBottom: '1rem',
             }}
           >
