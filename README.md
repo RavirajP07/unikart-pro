@@ -1,4 +1,4 @@
-# UniKart Pro
+# UniKart
 
 Peer-to-peer campus delivery platform built with the MERN stack (MongoDB, Express, React, Node.js).
 

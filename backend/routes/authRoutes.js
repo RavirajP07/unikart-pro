@@ -1,12 +1,33 @@
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
+const Order = require('../models/Order');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const nodemailer = require('nodemailer');
 
+const JWT_SECRET = process.env.JWT_SECRET || 'secret_key';
+
 // Helper to generate 6-digit OTP
 const generateOtp = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+// Auth middleware for protected auth routes
+const protectAuth = async (req, res, next) => {
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    try {
+      const token = req.headers.authorization.split(' ')[1];
+      const decoded = jwt.verify(token, JWT_SECRET);
+      const user = await User.findById(decoded.id).select('-password');
+      if (!user) return res.status(401).json({ message: 'Not authorized' });
+      if (user.isBanned) return res.status(403).json({ message: 'Account is banned' });
+      req.user = user;
+      return next();
+    } catch (error) {
+      return res.status(401).json({ message: 'Not authorized' });
+    }
+  }
+  return res.status(401).json({ message: 'No token provided' });
+};
 
 router.post('/register', async (req, res) => {
   try {
@@ -24,6 +45,15 @@ router.post('/register', async (req, res) => {
       name, email, registerNumber, password: hashedPassword, phone, emailOtp, isVerified: false 
     });
 
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      console.log(`[DEV OTP] Email service not configured. OTP for ${email}: ${emailOtp}`);
+      return res.status(201).json({
+        message: 'Registration initiated. (Email service not configured — use demo OTP or contact admin)',
+        email: user.email,
+        demoOtp: emailOtp
+      });
+    }
+
     // --- REAL EMAIL SENDING LOGIC ---
     const transporter = nodemailer.createTransport({
       service: 'gmail',
@@ -34,7 +64,7 @@ router.post('/register', async (req, res) => {
     });
 
     const mailOptions = {
-      from: `"UniKart Pro" <${process.env.EMAIL_USER}>`,
+      from: `"UniKart" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: 'Verify your UniKart Account',
       html: `
@@ -81,16 +111,49 @@ router.post('/login', async (req, res) => {
     const user = await User.findOne({ email });
     
     if (!user) return res.status(401).json({ message: 'Invalid credentials' });
+    if (user.isBanned) return res.status(403).json({ message: 'Your account has been banned' });
     if (!user.isVerified) return res.status(401).json({ message: 'Please verify your email OTP before logging in' });
 
     if (await bcrypt.compare(password, user.password)) {
-      const token = jwt.sign({ id: user._id }, 'secret_key', { expiresIn: '30d' });
+      const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: '30d' });
       res.json({ _id: user._id, name: user.name, email: user.email, token });
     } else {
       res.status(401).json({ message: 'Invalid credentials' });
     }
   } catch (error) {
     res.status(400).json({ error: error.message });
+  }
+});
+
+router.get('/me', protectAuth, async (req, res) => {
+  try {
+    const user = req.user;
+    const [deliveryStats, postedOrdersCount] = await Promise.all([
+      Order.aggregate([
+        { $match: { buyer: user._id, status: 'Delivered' } },
+        { $group: { _id: null, completedDeliveries: { $sum: 1 }, totalTipsEarned: { $sum: '$tip' } } }
+      ]),
+      Order.countDocuments({ customer: user._id })
+    ]);
+
+    const stats = deliveryStats[0] || { completedDeliveries: 0, totalTipsEarned: 0 };
+
+    res.status(200).json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      registerNumber: user.registerNumber,
+      phone: user.phone,
+      strikes: user.strikes,
+      isBanned: user.isBanned,
+      activeOrdersCount: user.activeOrdersCount,
+      createdAt: user.createdAt,
+      completedDeliveries: stats.completedDeliveries,
+      totalTipsEarned: stats.totalTipsEarned,
+      postedOrdersCount
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 });
 

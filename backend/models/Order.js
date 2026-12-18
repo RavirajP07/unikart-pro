@@ -8,6 +8,7 @@ const orderSchema = new mongoose.Schema(
     storeName: { type: String, enum: ['Gurunath', 'Kotturpuram Juice', 'Other'], required: true },
     estimatedPrice: { type: Number, required: true },
     tip: { type: Number, required: true },
+    deliveryLocation: { type: String, default: 'Main Hostel Gate' },
     
     // THE PRO WORKFLOW FIELDS
     status: {
@@ -32,6 +33,7 @@ const orderSchema = new mongoose.Schema(
     // TIMEOUTS
     acceptedAt: { type: Date, default: Date.now },
     paymentDeadline: { type: Date }, // If customer doesn't pay in 5 mins
+    completedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
