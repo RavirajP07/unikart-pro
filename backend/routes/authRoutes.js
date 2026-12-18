@@ -30,12 +30,10 @@ const protectAuth = async (req, res, next) => {
 };
 
 router.post('/register', async (req, res) => {
+  let createdUserId = null;
   try {
     const { name, email, password, phone } = req.body;
     const registerNumber = email.split('@')[0];
-    
-    const userExists = await User.findOne({ email });
-    if (userExists) return res.status(400).json({ error: 'User already exists' });
 
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
       return res.status(503).json({
@@ -43,20 +41,39 @@ router.post('/register', async (req, res) => {
       });
     }
 
+    const existingUser = await User.findOne({ email });
+    if (existingUser && existingUser.isVerified) {
+      return res.status(400).json({ error: 'User already exists' });
+    }
+
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
     const emailOtp = generateOtp();
 
-    const user = await User.create({ 
-      name, email, registerNumber, password: hashedPassword, phone, emailOtp, isVerified: false 
-    });
+    let user = existingUser;
+    if (user) {
+      user.name = name;
+      user.phone = phone;
+      user.password = hashedPassword;
+      user.emailOtp = emailOtp;
+      await user.save();
+    } else {
+      user = await User.create({
+        name, email, registerNumber, password: hashedPassword, phone, emailOtp, isVerified: false
+      });
+      createdUserId = user._id;
+    }
 
     // --- REAL EMAIL SENDING LOGIC ---
     const transporter = nodemailer.createTransport({
-      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
       auth: {
-        user: process.env.EMAIL_USER, // Your Gmail address
-        pass: process.env.EMAIL_PASS  // Your Gmail App Password
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS
       }
     });
 
@@ -74,7 +91,15 @@ router.post('/register', async (req, res) => {
       `
     };
 
-    await transporter.sendMail(mailOptions);
+    try {
+      await transporter.sendMail(mailOptions);
+    } catch (mailErr) {
+      console.error('SMTP sendMail error:', mailErr);
+      if (createdUserId) {
+        await User.deleteOne({ _id: createdUserId });
+      }
+      return res.status(502).json({ error: `Failed to send OTP email: ${mailErr.message}` });
+    }
     console.log(`Real Email successfully sent to ${email}`);
 
     res.status(201).json({ message: 'Registration initiated. OTP sent to your email!', email: user.email });
