@@ -11,6 +11,65 @@ const JWT_SECRET = process.env.JWT_SECRET || 'secret_key';
 // Helper to generate 6-digit OTP
 const generateOtp = () => Math.floor(100000 + Math.random() * 900000).toString();
 
+async function sendOtpEmail({ email, name, emailOtp }) {
+  if (!process.env.BREVO_API_KEY && (!process.env.EMAIL_USER || !process.env.EMAIL_PASS)) {
+    const err = new Error('Email service is not configured on the server. Please add BREVO_API_KEY or EMAIL_USER and EMAIL_PASS.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; padding: 20px;">
+      <h2 style="color: #4f46e5;">Welcome to UniKart, ${name}!</h2>
+      <p>Please use the following 6-digit OTP to verify your student email:</p>
+      <h1 style="letter-spacing: 5px; background: #f4f4f5; padding: 10px; border-radius: 5px; display: inline-block;">${emailOtp}</h1>
+      <p>This OTP is required to activate your account.</p>
+    </div>
+  `;
+
+  if (process.env.BREVO_API_KEY) {
+    const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'api-key': process.env.BREVO_API_KEY,
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: 'UniKart', email: process.env.EMAIL_USER },
+        to: [{ email, name }],
+        subject: `UniKart Verification Code: ${emailOtp}`,
+        textContent: `Welcome to UniKart, ${name}! Your 6-digit verification OTP is: ${emailOtp}`,
+        htmlContent
+      })
+    });
+    if (!brevoRes.ok) {
+      const errBody = await brevoRes.text();
+      throw new Error(`Brevo API ${brevoRes.status}: ${errBody}`);
+    }
+    return;
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS
+    }
+  });
+
+  await transporter.sendMail({
+    from: `"UniKart" <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject: `UniKart Verification Code: ${emailOtp}`,
+    html: htmlContent
+  });
+}
+
 // Auth middleware for protected auth routes
 const protectAuth = async (req, res, next) => {
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -64,68 +123,45 @@ router.post('/register', async (req, res) => {
       createdUserId = user._id;
     }
 
-    const htmlContent = `
-        <div style="font-family: Arial, sans-serif; padding: 20px;">
-          <h2 style="color: #4f46e5;">Welcome to UniKart, ${name}!</h2>
-          <p>Please use the following 6-digit OTP to verify your student email:</p>
-          <h1 style="letter-spacing: 5px; background: #f4f4f5; padding: 10px; border-radius: 5px; display: inline-block;">${emailOtp}</h1>
-          <p>This OTP is required to activate your account.</p>
-        </div>
-      `;
-
     try {
-      if (process.env.BREVO_API_KEY) {
-        const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
-          method: 'POST',
-          headers: {
-            'accept': 'application/json',
-            'api-key': process.env.BREVO_API_KEY,
-            'content-type': 'application/json'
-          },
-          body: JSON.stringify({
-            sender: { name: 'UniKart', email: process.env.EMAIL_USER },
-            to: [{ email, name }],
-            subject: `UniKart Verification Code: ${emailOtp}`,
-            textContent: `Welcome to UniKart, ${name}! Your 6-digit verification OTP is: ${emailOtp}`,
-            htmlContent
-          })
-        });
-        if (!brevoRes.ok) {
-          const errBody = await brevoRes.text();
-          throw new Error(`Brevo API ${brevoRes.status}: ${errBody}`);
-        }
-      } else {
-        const transporter = nodemailer.createTransport({
-          host: 'smtp.gmail.com',
-          port: 465,
-          secure: true,
-          connectionTimeout: 10000,
-          greetingTimeout: 10000,
-          auth: {
-            user: process.env.EMAIL_USER,
-            pass: process.env.EMAIL_PASS
-          }
-        });
-
-        await transporter.sendMail({
-          from: `"UniKart" <${process.env.EMAIL_USER}>`,
-          to: email,
-          subject: 'Verify your UniKart Account',
-          html: htmlContent
-        });
-      }
+      await sendOtpEmail({ email, name, emailOtp });
     } catch (mailErr) {
       console.error('SMTP sendMail error:', mailErr);
       if (createdUserId) {
         await User.deleteOne({ _id: createdUserId });
       }
-      return res.status(502).json({ error: `Failed to send OTP email: ${mailErr.message}` });
+      const status = mailErr.statusCode || 502;
+      return res.status(status).json({ error: `Failed to send OTP email: ${mailErr.message}` });
     }
     console.log(`Real Email successfully sent to ${email}`);
 
     res.status(201).json({ message: 'Registration initiated. OTP sent to your email!', email: user.email });
   } catch (error) {
     res.status(400).json({ error: error.message });
+  }
+});
+
+router.post('/resend-otp', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: 'Email is required' });
+
+    const user = await User.findOne({ email });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (user.isVerified) return res.status(400).json({ error: 'User is already verified' });
+
+    const emailOtp = generateOtp();
+    user.emailOtp = emailOtp;
+    await user.save();
+
+    await sendOtpEmail({ email: user.email, name: user.name, emailOtp });
+    console.log(`Real Email OTP resent to ${email}`);
+
+    res.status(200).json({ message: 'A new OTP has been sent to your email!' });
+  } catch (error) {
+    console.error('Resend OTP error:', error);
+    const status = error.statusCode || 502;
+    res.status(status).json({ error: error.message });
   }
 });
 
