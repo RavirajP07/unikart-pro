@@ -35,9 +35,9 @@ router.post('/register', async (req, res) => {
     const { name, email, password, phone } = req.body;
     const registerNumber = email.split('@')[0];
 
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    if (!process.env.BREVO_API_KEY && (!process.env.EMAIL_USER || !process.env.EMAIL_PASS)) {
       return res.status(503).json({
-        error: 'Email service is not configured on the server. Please add EMAIL_USER and EMAIL_PASS.'
+        error: 'Email service is not configured on the server. Please add BREVO_API_KEY (recommended on Render) or EMAIL_USER and EMAIL_PASS.'
       });
     }
 
@@ -64,35 +64,55 @@ router.post('/register', async (req, res) => {
       createdUserId = user._id;
     }
 
-    // --- REAL EMAIL SENDING LOGIC ---
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
-      }
-    });
-
-    const mailOptions = {
-      from: `"UniKart" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: 'Verify your UniKart Account',
-      html: `
+    const htmlContent = `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h2 style="color: #4f46e5;">Welcome to UniKart, ${name}!</h2>
           <p>Please use the following 6-digit OTP to verify your student email:</p>
           <h1 style="letter-spacing: 5px; background: #f4f4f5; padding: 10px; border-radius: 5px; display: inline-block;">${emailOtp}</h1>
           <p>This OTP is required to activate your account.</p>
         </div>
-      `
-    };
+      `;
 
     try {
-      await transporter.sendMail(mailOptions);
+      if (process.env.BREVO_API_KEY) {
+        const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'accept': 'application/json',
+            'api-key': process.env.BREVO_API_KEY,
+            'content-type': 'application/json'
+          },
+          body: JSON.stringify({
+            sender: { name: 'UniKart', email: process.env.EMAIL_USER },
+            to: [{ email, name }],
+            subject: 'Verify your UniKart Account',
+            htmlContent
+          })
+        });
+        if (!brevoRes.ok) {
+          const errBody = await brevoRes.text();
+          throw new Error(`Brevo API ${brevoRes.status}: ${errBody}`);
+        }
+      } else {
+        const transporter = nodemailer.createTransport({
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
+          connectionTimeout: 10000,
+          greetingTimeout: 10000,
+          auth: {
+            user: process.env.EMAIL_USER,
+            pass: process.env.EMAIL_PASS
+          }
+        });
+
+        await transporter.sendMail({
+          from: `"UniKart" <${process.env.EMAIL_USER}>`,
+          to: email,
+          subject: 'Verify your UniKart Account',
+          html: htmlContent
+        });
+      }
     } catch (mailErr) {
       console.error('SMTP sendMail error:', mailErr);
       if (createdUserId) {
