@@ -10,7 +10,7 @@ const NAV_ITEMS = [
   { to: '/profile', label: 'Profile' },
 ];
 
-export default function Layout({ onLogout, children }) {
+export default function Layout({ onLogout, theme, onToggleTheme, children }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -46,6 +46,16 @@ export default function Layout({ onLogout, children }) {
           </nav>
 
           <div className="header-actions">
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="theme-toggle"
+                onClick={onToggleTheme}
+                aria-label="Toggle color theme"
+              >
+                {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-secondary btn-sm"

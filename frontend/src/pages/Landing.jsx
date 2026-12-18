@@ -37,7 +37,7 @@ const HIGHLIGHTS = [
   },
 ];
 
-export default function Landing() {
+export default function Landing({ theme, onToggleTheme }) {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-color)' }}>
       <header className="header">
@@ -47,6 +47,16 @@ export default function Landing() {
             <span>UniKart</span>
           </Link>
           <div className="header-actions">
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="theme-toggle"
+                onClick={onToggleTheme}
+                aria-label="Toggle color theme"
+              >
+                {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+              </button>
+            )}
             <Link to="/login" className="btn btn-secondary btn-sm">
               Login
             </Link>

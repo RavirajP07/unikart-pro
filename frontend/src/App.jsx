@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from './context/ToastContext';
 import Layout from './components/Layout';
@@ -12,15 +12,27 @@ import MyRequests from './pages/MyRequests';
 import MyDeliveries from './pages/MyDeliveries';
 import Profile from './pages/Profile';
 
-function ProtectedRoute({ token, onLogout, children }) {
+function ProtectedRoute({ token, onLogout, theme, onToggleTheme, children }) {
   if (!token) {
     return <Navigate to="/login" replace />;
   }
-  return <Layout onLogout={onLogout}>{children}</Layout>;
+  return (
+    <Layout onLogout={onLogout} theme={theme} onToggleTheme={onToggleTheme}>
+      {children}
+    </Layout>
+  );
 }
 
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem('token') || null);
+  const [theme, setTheme] = useState(() => localStorage.getItem('unikart_theme') || 'dark');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('unikart_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const handleLogin = (newToken) => {
     localStorage.setItem('token', newToken);
@@ -38,7 +50,13 @@ export default function App() {
         <Routes>
           <Route
             path="/"
-            element={token ? <Navigate to="/dashboard" replace /> : <Landing />}
+            element={
+              token ? (
+                <Navigate to="/dashboard" replace />
+              ) : (
+                <Landing theme={theme} onToggleTheme={toggleTheme} />
+              )
+            }
           />
           <Route
             path="/login"
@@ -54,7 +72,7 @@ export default function App() {
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute token={token} onLogout={handleLogout}>
+              <ProtectedRoute token={token} onLogout={handleLogout} theme={theme} onToggleTheme={toggleTheme}>
                 <Dashboard />
               </ProtectedRoute>
             }
@@ -62,7 +80,7 @@ export default function App() {
           <Route
             path="/create"
             element={
-              <ProtectedRoute token={token} onLogout={handleLogout}>
+              <ProtectedRoute token={token} onLogout={handleLogout} theme={theme} onToggleTheme={toggleTheme}>
                 <CreateRequest />
               </ProtectedRoute>
             }
@@ -70,7 +88,7 @@ export default function App() {
           <Route
             path="/my-requests"
             element={
-              <ProtectedRoute token={token} onLogout={handleLogout}>
+              <ProtectedRoute token={token} onLogout={handleLogout} theme={theme} onToggleTheme={toggleTheme}>
                 <MyRequests />
               </ProtectedRoute>
             }
@@ -78,7 +96,7 @@ export default function App() {
           <Route
             path="/deliveries"
             element={
-              <ProtectedRoute token={token} onLogout={handleLogout}>
+              <ProtectedRoute token={token} onLogout={handleLogout} theme={theme} onToggleTheme={toggleTheme}>
                 <MyDeliveries />
               </ProtectedRoute>
             }
@@ -86,7 +104,7 @@ export default function App() {
           <Route
             path="/profile"
             element={
-              <ProtectedRoute token={token} onLogout={handleLogout}>
+              <ProtectedRoute token={token} onLogout={handleLogout} theme={theme} onToggleTheme={toggleTheme}>
                 <Profile />
               </ProtectedRoute>
             }
