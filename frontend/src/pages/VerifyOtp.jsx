@@ -9,7 +9,6 @@ export default function VerifyOtp() {
   const toast = useToast();
 
   const initialEmail = location.state?.email || '';
-  const demoOtp = location.state?.demoOtp;
 
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
@@ -43,20 +42,6 @@ export default function VerifyOtp() {
           <h2>Verify your email</h2>
           <p>Enter the OTP sent to your student email</p>
         </div>
-
-        {demoOtp && (
-          <div className="banner banner-info" style={{ marginBottom: '1.15rem' }}>
-            <div>
-              <strong>Demo Mode OTP:</strong>{' '}
-              <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '1rem' }}>
-                {demoOtp}
-              </span>
-              <div style={{ fontSize: '0.78rem', marginTop: '0.15rem' }}>
-                SMTP is not configured on the server; use this code to verify.
-              </div>
-            </div>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">

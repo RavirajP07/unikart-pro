@@ -37,6 +37,12 @@ router.post('/register', async (req, res) => {
     const userExists = await User.findOne({ email });
     if (userExists) return res.status(400).json({ error: 'User already exists' });
 
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      return res.status(503).json({
+        error: 'Email service is not configured on the server. Please add EMAIL_USER and EMAIL_PASS.'
+      });
+    }
+
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
     const emailOtp = generateOtp();
@@ -44,15 +50,6 @@ router.post('/register', async (req, res) => {
     const user = await User.create({ 
       name, email, registerNumber, password: hashedPassword, phone, emailOtp, isVerified: false 
     });
-
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-      console.log(`[DEV OTP] Email service not configured. OTP for ${email}: ${emailOtp}`);
-      return res.status(201).json({
-        message: 'Registration initiated. (Email service not configured — use demo OTP or contact admin)',
-        email: user.email,
-        demoOtp: emailOtp
-      });
-    }
 
     // --- REAL EMAIL SENDING LOGIC ---
     const transporter = nodemailer.createTransport({
@@ -69,7 +66,7 @@ router.post('/register', async (req, res) => {
       subject: 'Verify your UniKart Account',
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
-          <h2 style="color: #fc8019;">Welcome to UniKart, ${name}!</h2>
+          <h2 style="color: #4f46e5;">Welcome to UniKart, ${name}!</h2>
           <p>Please use the following 6-digit OTP to verify your student email:</p>
           <h1 style="letter-spacing: 5px; background: #f4f4f5; padding: 10px; border-radius: 5px; display: inline-block;">${emailOtp}</h1>
           <p>This OTP is required to activate your account.</p>

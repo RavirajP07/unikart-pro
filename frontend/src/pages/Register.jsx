@@ -33,7 +33,6 @@ export default function Register() {
       navigate('/verify', {
         state: {
           email: res.data?.email || payload.email,
-          demoOtp: res.data?.demoOtp,
         },
       });
     } catch (err) {
