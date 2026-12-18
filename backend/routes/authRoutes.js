@@ -85,7 +85,8 @@ router.post('/register', async (req, res) => {
           body: JSON.stringify({
             sender: { name: 'UniKart', email: process.env.EMAIL_USER },
             to: [{ email, name }],
-            subject: 'Verify your UniKart Account',
+            subject: `UniKart Verification Code: ${emailOtp}`,
+            textContent: `Welcome to UniKart, ${name}! Your 6-digit verification OTP is: ${emailOtp}`,
             htmlContent
           })
         });

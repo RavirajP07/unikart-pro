@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
 import { useToast } from '../context/ToastContext';
@@ -13,6 +13,10 @@ export default function Register() {
     password: '',
   });
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    api.get('/api/health').catch(() => {});
+  }, []);
 
   const handleChange = (field) => (e) => {
     setFormData((prev) => ({ ...prev, [field]: e.target.value }));
